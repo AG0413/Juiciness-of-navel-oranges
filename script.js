@@ -1,4 +1,4 @@
-// Navel Orange Juiciness Classifier (v4.1)
+// Navel Orange Juiciness Classifier (v4.2)
 // Loads Teachable Machine model lazily from ./model/ and runs entirely client-side.
 
 const MODEL_URL = "./model/";
@@ -14,8 +14,6 @@ const LOW_YIELD_MEAN_FACTOR = 0.450;  // 45.0%
 // DOM references
 const themeDarkBtn = document.getElementById("theme-dark-btn");
 const themeLightBtn = document.getElementById("theme-light-btn");
-const sysStatusEl = document.getElementById("sys-status");
-const sysStatusTextEl = document.getElementById("sys-status-text");
 
 const dropZone = document.getElementById("drop-zone");
 const fileInput = document.getElementById("file-input");
@@ -84,7 +82,7 @@ let photos = []; // Array of { id, file, url, name, status, tagText, cardClass, 
 let currentAnalysis = null; // { entryId, logState: "logged"|"undone"|"reset", decision, avgHighRaw, avgLowRaw, avgNoRaw, highPct, lowPct, validCount, skippedCount, highVotes, lowVotes }
 let lineEntries = []; // Array of { id, decision, volumeMl (number | null) }
 
-// ---------- Theme & System Status ----------
+// ---------- Theme Toggle ----------
 function setTheme(mode) {
   currentTheme = mode === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", currentTheme);
@@ -94,11 +92,6 @@ function setTheme(mode) {
   themeDarkBtn.setAttribute("aria-pressed", String(isDark));
   themeLightBtn.classList.toggle("is-active", !isDark);
   themeLightBtn.setAttribute("aria-pressed", String(!isDark));
-}
-
-function setSysStatus(label, state) {
-  sysStatusTextEl.textContent = `STATUS: ${label}`;
-  sysStatusEl.className = `sys-status state-${state}`;
 }
 
 // ---------- Model loading (lazy, loaded once) ----------
@@ -283,7 +276,7 @@ function updateVolumeDisplay() {
   }
 
   if (!currentAnalysis) {
-    volumeFormulaEl.textContent = "MODEL: w × 0.545 [HY] | w × 0.450 [LY] (n = 30 means)";
+    volumeFormulaEl.textContent = "CALC: weight (g) × 0.545 [HY] | weight (g) × 0.450 [LY] (n = 30 means)";
     return;
   }
 
@@ -301,14 +294,14 @@ function updateVolumeDisplay() {
   } else if (parsed.status === "invalid") {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeFormulaEl.textContent = `MODEL: w × ${factorText} [${tagText} mean, n = 30]`;
+    volumeFormulaEl.textContent = `CALC: weight (g) × ${factorText} [${tagText} mean, n = 30]`;
     volumeHintEl.textContent = "Enter a positive numeric weight in grams to estimate juice volume.";
     volumeHintEl.hidden = false;
   } else {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeFormulaEl.textContent = `MODEL: w × ${factorText} [${tagText} mean, n = 30]`;
-    volumeHintEl.textContent = "Enter unit weight (g) to estimate juice volume in mL. Weight does not alter the yield class.";
+    volumeFormulaEl.textContent = `CALC: weight (g) × ${factorText} [${tagText} mean, n = 30]`;
+    volumeHintEl.textContent = "Enter unit weight (g) to estimate juice volume in mL. Weight only estimates volume and does not change the yield class.";
     volumeHintEl.hidden = false;
   }
 
@@ -403,7 +396,6 @@ function addFiles(fileList) {
       resetPhotoTagsToPending();
       clearResultDisplay();
     }
-    setSysStatus(`${photos.length} STAGED`, "idle");
     renderThumbnails();
   }
 
@@ -421,7 +413,6 @@ function removePhoto(id) {
     resetPhotoTagsToPending();
     clearResultDisplay();
   }
-  setSysStatus(photos.length > 0 ? `${photos.length} STAGED` : "STANDBY", "idle");
   showPhotoWarning([]);
   renderThumbnails();
 }
@@ -435,7 +426,6 @@ function clearCurrentOrange() {
   showPhotoWarning([]);
   hideModelError();
   clearResultDisplay();
-  setSysStatus("STANDBY", "idle");
   renderThumbnails();
 }
 
@@ -451,12 +441,10 @@ async function runAnalysis() {
 
   const hadModel = Boolean(model);
   analyzeBtn.textContent = hadModel ? "Analyzing..." : "Loading model...";
-  setSysStatus(hadModel ? "ANALYZING" : "LOADING MODEL", "busy");
 
   try {
     const loadedModel = await ensureModelLoaded();
     analyzeBtn.textContent = "Analyzing...";
-    setSysStatus("ANALYZING", "busy");
 
     let sumHigh = 0;
     let sumLow = 0;
@@ -540,7 +528,6 @@ async function runAnalysis() {
       resultMetaCodeEl.textContent = "NO TARGET";
       noOrangeBanner.hidden = false;
       validResultContent.hidden = true;
-      setSysStatus("NO TARGET", "warn");
       return;
     }
 
@@ -590,12 +577,10 @@ async function runAnalysis() {
       verdictCard.classList.add("is-high");
       verdictTitle.textContent = "HIGH YIELD (≥ 50%)";
       verdictSub.textContent = `Mean across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
-      setSysStatus("HIGH YIELD", "ok");
     } else {
       verdictCard.classList.add("is-low");
       verdictTitle.textContent = "LOW YIELD (< 50%)";
       verdictSub.textContent = `Mean across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
-      setSysStatus("LOW YIELD", "ok");
     }
 
     // Normalized bars (sum to 100%)
@@ -631,7 +616,6 @@ async function runAnalysis() {
       resultSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   } catch (_err) {
-    setSysStatus("MODEL ERROR", "err");
     showModelError(
       "Model files could not be loaded from ./model/. Check that model.json, metadata.json, and weights.bin are uploaded."
     );
@@ -707,6 +691,5 @@ resetBatchBtn.addEventListener("click", resetAllTotals);
 
 // Initial render
 setTheme("dark");
-setSysStatus("STANDBY", "idle");
 updatePhotoCountAndControls();
 renderLineTotals();
