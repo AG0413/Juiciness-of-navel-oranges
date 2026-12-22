@@ -1,4 +1,4 @@
-// Navel Orange Yield Inspector
+// Navel Orange Yield Inspector (v3)
 // Loads Teachable Machine model lazily from ./model/ and runs entirely client-side.
 
 const MODEL_URL = "./model/";
@@ -49,7 +49,9 @@ const volumeValueEl = document.getElementById("volume-value");
 const volumeHintEl = document.getElementById("volume-hint");
 const volumeNoteEl = document.getElementById("volume-note");
 
-const addBatchBtn = document.getElementById("add-batch-btn");
+const logStatusEl = document.getElementById("log-status");
+const undoResultBtn = document.getElementById("undo-result-btn");
+const undoBatchBtn = document.getElementById("undo-batch-btn");
 const resetBatchBtn = document.getElementById("reset-batch-btn");
 
 const batchTotalEl = document.getElementById("batch-total");
@@ -70,9 +72,10 @@ let modelLoadPromise = null;
 let isAnalyzing = false;
 
 let nextPhotoId = 1;
+let nextEntryId = 1;
 let photos = []; // Array of { id, file, url, name, status, tagText, cardClass, tagClass }
-let currentAnalysis = null; // { decision, avgHighRaw, avgLowRaw, avgNoRaw, highPct, lowPct, validCount, skippedCount, highVotes, lowVotes, added }
-let batchEntries = []; // Array of { decision, volumeMl (number | null) }
+let currentAnalysis = null; // { entryId, logState: "logged"|"undone"|"reset", decision, avgHighRaw, avgLowRaw, avgNoRaw, highPct, lowPct, validCount, skippedCount, highVotes, lowVotes }
+let lineEntries = []; // Array of { id, decision, volumeMl (number | null) }
 
 // ---------- Theme toggle ----------
 function setTheme(mode) {
@@ -229,8 +232,32 @@ function clearResultDisplay() {
   resultSection.hidden = true;
   noOrangeBanner.hidden = true;
   validResultContent.hidden = true;
-  addBatchBtn.disabled = true;
-  addBatchBtn.textContent = "Add to Batch";
+  undoResultBtn.disabled = true;
+  undoResultBtn.textContent = "Undo Last Orange";
+}
+
+function updateLogStatus() {
+  if (!currentAnalysis) return;
+
+  if (currentAnalysis.logState === "logged") {
+    logStatusEl.textContent = "Automatically added to line totals.";
+    logStatusEl.classList.remove("is-undone");
+    const isTopEntry =
+      lineEntries.length > 0 &&
+      lineEntries[lineEntries.length - 1].id === currentAnalysis.entryId;
+    undoResultBtn.disabled = !isTopEntry;
+    undoResultBtn.textContent = "Undo Last Orange";
+  } else if (currentAnalysis.logState === "undone") {
+    logStatusEl.textContent = "Undone — this orange is excluded from line totals.";
+    logStatusEl.classList.add("is-undone");
+    undoResultBtn.disabled = true;
+    undoResultBtn.textContent = "Undone";
+  } else {
+    logStatusEl.textContent = "Line totals were reset — this orange is not counted.";
+    logStatusEl.classList.add("is-undone");
+    undoResultBtn.disabled = true;
+    undoResultBtn.textContent = "Not Counted";
+  }
 }
 
 function updateVolumeDisplay() {
@@ -246,9 +273,10 @@ function updateVolumeDisplay() {
     return;
   }
 
+  let computedMl = null;
   if (parsed.status === "valid") {
-    const ml = computeVolumeMl(currentAnalysis.decision, parsed.value);
-    volumeValueEl.textContent = `${ml} mL`;
+    computedMl = computeVolumeMl(currentAnalysis.decision, parsed.value);
+    volumeValueEl.textContent = `${computedMl} mL`;
     volumeValueEl.hidden = false;
     volumeHintEl.hidden = true;
     volumeNoteEl.hidden = false;
@@ -265,13 +293,22 @@ function updateVolumeDisplay() {
     volumeHintEl.hidden = false;
     volumeNoteEl.hidden = true;
   }
+
+  // Keep the auto-logged line entry synced when weight is added or edited after analysis
+  if (currentAnalysis.logState === "logged") {
+    const entry = lineEntries.find((e) => e.id === currentAnalysis.entryId);
+    if (entry) {
+      entry.volumeMl = computedMl;
+      renderLineTotals();
+    }
+  }
 }
 
-function renderBatchSummary() {
-  const total = batchEntries.length;
-  const highCount = batchEntries.filter((e) => e.decision === CLASS_HIGH).length;
-  const lowCount = batchEntries.filter((e) => e.decision === CLASS_LOW).length;
-  const weighed = batchEntries.filter((e) => e.volumeMl !== null);
+function renderLineTotals() {
+  const total = lineEntries.length;
+  const highCount = lineEntries.filter((e) => e.decision === CLASS_HIGH).length;
+  const lowCount = lineEntries.filter((e) => e.decision === CLASS_LOW).length;
+  const weighed = lineEntries.filter((e) => e.volumeMl !== null);
   const totalMl = weighed.reduce((sum, e) => sum + e.volumeMl, 0);
 
   batchTotalEl.textContent = String(total);
@@ -282,14 +319,14 @@ function renderBatchSummary() {
   if (total > 0) {
     const highShare = (highCount / total) * 100;
     const lowShare = 100 - highShare;
-    batchHighPctEl.textContent = `${highShare.toFixed(0)}% of batch`;
-    batchLowPctEl.textContent = `${lowShare.toFixed(0)}% of batch`;
+    batchHighPctEl.textContent = `${highShare.toFixed(0)}% of total`;
+    batchLowPctEl.textContent = `${lowShare.toFixed(0)}% of total`;
     batchSplitHighEl.style.width = `${highShare.toFixed(1)}%`;
     batchSplitLowEl.style.width = `${lowShare.toFixed(1)}%`;
     batchSplitWrapper.hidden = false;
   } else {
-    batchHighPctEl.textContent = "0% of batch";
-    batchLowPctEl.textContent = "0% of batch";
+    batchHighPctEl.textContent = "0% of total";
+    batchLowPctEl.textContent = "0% of total";
     batchSplitHighEl.style.width = "0%";
     batchSplitLowEl.style.width = "0%";
     batchSplitWrapper.hidden = true;
@@ -303,6 +340,7 @@ function renderBatchSummary() {
     batchWeighedNoteEl.textContent = `across ${weighed.length} weighed units`;
   }
 
+  undoBatchBtn.disabled = total === 0;
   resetBatchBtn.disabled = total === 0;
 }
 
@@ -475,7 +513,6 @@ async function runAnalysis() {
       currentAnalysis = null;
       noOrangeBanner.hidden = false;
       validResultContent.hidden = true;
-      addBatchBtn.disabled = true;
       return;
     }
 
@@ -489,7 +526,18 @@ async function runAnalysis() {
 
     const decision = avgHighRaw >= avgLowRaw ? CLASS_HIGH : CLASS_LOW;
 
+    // Automatically log this orange to the cumulative line totals
+    const parsedWeight = parseWeight();
+    const volumeMl =
+      parsedWeight.status === "valid"
+        ? computeVolumeMl(decision, parsedWeight.value)
+        : null;
+    const entryId = nextEntryId++;
+    lineEntries.push({ id: entryId, decision, volumeMl });
+
     currentAnalysis = {
+      entryId,
+      logState: "logged",
       decision,
       avgHighRaw,
       avgLowRaw,
@@ -499,14 +547,13 @@ async function runAnalysis() {
       validCount,
       skippedCount: skippedNoOrange,
       highVotes,
-      lowVotes,
-      added: false
+      lowVotes
     };
 
     noOrangeBanner.hidden = true;
     validResultContent.hidden = false;
 
-    // Classification output (no downstream routing prescription)
+    // Classification output
     verdictCard.classList.remove("is-high", "is-low");
     const angleLabel = validCount === 1 ? "frame" : "frames";
     if (decision === CLASS_HIGH) {
@@ -545,12 +592,9 @@ async function runAnalysis() {
       agreementTextEl.textContent = `Agreement: ${winningVotes}/${validCount} valid frames (${decision})${skippedSuffix}`;
     }
 
-    // Volume estimation
     updateVolumeDisplay();
-
-    // Enable Add to Batch
-    addBatchBtn.disabled = false;
-    addBatchBtn.textContent = "Add to Batch";
+    renderLineTotals();
+    updateLogStatus();
 
     if (window.innerWidth <= 720) {
       resultSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -567,31 +611,27 @@ async function runAnalysis() {
   }
 }
 
-// ---------- Batch actions ----------
-function addCurrentToBatch() {
-  if (!currentAnalysis || currentAnalysis.added) return;
+// ---------- Line totals actions ----------
+function undoLastOrange() {
+  if (lineEntries.length === 0) return;
 
-  const parsed = parseWeight();
-  const volumeMl =
-    parsed.status === "valid"
-      ? computeVolumeMl(currentAnalysis.decision, parsed.value)
-      : null;
+  const removed = lineEntries.pop();
+  if (currentAnalysis && currentAnalysis.entryId === removed.id) {
+    currentAnalysis.logState = "undone";
+  }
 
-  batchEntries.push({
-    decision: currentAnalysis.decision,
-    volumeMl
-  });
-
-  currentAnalysis.added = true;
-  addBatchBtn.disabled = true;
-  addBatchBtn.textContent = "Added to Batch";
-
-  renderBatchSummary();
+  renderLineTotals();
+  updateLogStatus();
 }
 
-function resetBatch() {
-  batchEntries = [];
-  renderBatchSummary();
+function resetAllTotals() {
+  lineEntries = [];
+  if (currentAnalysis) {
+    currentAnalysis.logState = "reset";
+  }
+
+  renderLineTotals();
+  updateLogStatus();
 }
 
 // ---------- Event Listeners ----------
@@ -629,10 +669,11 @@ weightInput.addEventListener("input", () => {
 
 analyzeBtn.addEventListener("click", runAnalysis);
 clearBtn.addEventListener("click", clearCurrentOrange);
-addBatchBtn.addEventListener("click", addCurrentToBatch);
-resetBatchBtn.addEventListener("click", resetBatch);
+undoResultBtn.addEventListener("click", undoLastOrange);
+undoBatchBtn.addEventListener("click", undoLastOrange);
+resetBatchBtn.addEventListener("click", resetAllTotals);
 
 // Initial render
 setTheme("light");
 updatePhotoCountAndControls();
-renderBatchSummary();
+renderLineTotals();
