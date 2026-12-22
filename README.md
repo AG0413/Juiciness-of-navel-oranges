@@ -4,7 +4,7 @@
 
 ## 1. Component / Challenge Chosen
 
-This tool supports sorting-line operators and quality-control staff who need to estimate the internal juice yield of navel oranges from external camera images — complementary to existing optical defect sorting. General image tools can recognize an orange, but cannot judge how much juice is inside.
+This tool supports sorting-line operators and quality-control staff who need to estimate the internal juice yield of navel oranges from external camera images, complementary to existing optical defect sorting. General image tools can recognize an orange, but cannot judge how much juice is inside.
 
 The user uploads one or more photos of the same orange turned in different positions (with the navel visible) and can optionally enter its weight in grams. The interface classifies the fruit as `High yield` (≥ 50%) or `Low yield` (< 50%), ignores `No orange` photos automatically, and gives a rough juice volume estimate in mL.
 
