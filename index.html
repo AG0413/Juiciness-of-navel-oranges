@@ -92,7 +92,7 @@
         </div>
 
         <div id="no-orange-banner" class="alert alert-warning" hidden>
-          No navel orange detected in these photos. Please upload clear photos with the navel visible.
+          No navel orange detected in these photos. Nothing was added to the line totals.
         </div>
 
         <div id="valid-result-content" hidden>
@@ -138,41 +138,47 @@
             </p>
           </div>
 
-          <div class="panel-footer">
-            <button id="add-batch-btn" type="button" class="btn btn-primary" disabled>
-              Add to Batch
+          <div class="log-bar">
+            <span id="log-status" class="log-status">Automatically added to line totals.</span>
+            <button id="undo-result-btn" type="button" class="btn btn-secondary">
+              Undo Last Orange
             </button>
           </div>
         </div>
       </section>
 
-      <!-- 03 / Batch Summary -->
+      <!-- 03 / Cumulative Line Totals -->
       <section class="panel" aria-labelledby="batch-heading">
         <div class="panel-header">
           <div>
-            <h2 id="batch-heading">03 / Batch Summary</h2>
-            <p class="panel-subtitle">Sample overview in session memory — resets on page reload.</p>
+            <h2 id="batch-heading">03 / Line Totals</h2>
+            <p class="panel-subtitle">Automatic cumulative count per inspected orange — resets on page reload.</p>
           </div>
-          <button id="reset-batch-btn" type="button" class="btn btn-ghost" disabled>
-            Reset Batch
-          </button>
+          <div class="header-actions">
+            <button id="undo-batch-btn" type="button" class="btn btn-ghost" disabled>
+              Undo Last
+            </button>
+            <button id="reset-batch-btn" type="button" class="btn btn-ghost" disabled>
+              Reset All
+            </button>
+          </div>
         </div>
 
         <div class="batch-grid">
           <div class="stat-cell">
             <span class="stat-label">Inspected Units</span>
             <strong id="batch-total" class="stat-value mono-val">0</strong>
-            <span class="stat-sub">total sampled</span>
+            <span class="stat-sub">total counted</span>
           </div>
           <div class="stat-cell cell-high">
             <span class="stat-label">High yield (&ge; 50%)</span>
             <strong id="batch-high" class="stat-value mono-val">0</strong>
-            <span id="batch-high-pct" class="stat-sub mono-val">0% of batch</span>
+            <span id="batch-high-pct" class="stat-sub mono-val">0% of total</span>
           </div>
           <div class="stat-cell cell-low">
             <span class="stat-label">Low yield (&lt; 50%)</span>
             <strong id="batch-low" class="stat-value mono-val">0</strong>
-            <span id="batch-low-pct" class="stat-sub mono-val">0% of batch</span>
+            <span id="batch-low-pct" class="stat-sub mono-val">0% of total</span>
           </div>
           <div class="stat-cell cell-volume">
             <span class="stat-label">Est. Total Volume</span>
@@ -195,7 +201,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>Technology-Driven Design — local browser inference only; no images or data leave this device.</p>
+      <p>Technology-Driven Design — local browser inference only; no images or data leave this device. &middot; v3</p>
     </footer>
   </div>
 
