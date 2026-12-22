@@ -12,6 +12,9 @@ const HIGH_YIELD_MEAN_FACTOR = 0.545; // 54.5%
 const LOW_YIELD_MEAN_FACTOR = 0.450;  // 45.0%
 
 // DOM references
+const themeLightBtn = document.getElementById("theme-light-btn");
+const themeDarkBtn = document.getElementById("theme-dark-btn");
+
 const dropZone = document.getElementById("drop-zone");
 const fileInput = document.getElementById("file-input");
 const photoCountEl = document.getElementById("photo-count");
@@ -51,14 +54,17 @@ const resetBatchBtn = document.getElementById("reset-batch-btn");
 
 const batchTotalEl = document.getElementById("batch-total");
 const batchHighEl = document.getElementById("batch-high");
+const batchHighPctEl = document.getElementById("batch-high-pct");
 const batchLowEl = document.getElementById("batch-low");
+const batchLowPctEl = document.getElementById("batch-low-pct");
 const batchLitersEl = document.getElementById("batch-liters");
 const batchWeighedNoteEl = document.getElementById("batch-weighed-note");
 const batchSplitWrapper = document.getElementById("batch-split-wrapper");
 const batchSplitHighEl = document.getElementById("batch-split-high");
 const batchSplitLowEl = document.getElementById("batch-split-low");
 
-// In-memory state (no localStorage, sessionStorage, or cookies)
+// In-memory state only (no localStorage, sessionStorage, or cookies)
+let currentTheme = "light";
 let model = null;
 let modelLoadPromise = null;
 let isAnalyzing = false;
@@ -67,6 +73,18 @@ let nextPhotoId = 1;
 let photos = []; // Array of { id, file, url, name, status, tagText, cardClass, tagClass }
 let currentAnalysis = null; // { decision, avgHighRaw, avgLowRaw, avgNoRaw, highPct, lowPct, validCount, skippedCount, highVotes, lowVotes, added }
 let batchEntries = []; // Array of { decision, volumeMl (number | null) }
+
+// ---------- Theme toggle ----------
+function setTheme(mode) {
+  currentTheme = mode === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", currentTheme);
+
+  const isLight = currentTheme === "light";
+  themeLightBtn.classList.toggle("is-active", isLight);
+  themeLightBtn.setAttribute("aria-pressed", String(isLight));
+  themeDarkBtn.classList.toggle("is-active", !isLight);
+  themeDarkBtn.setAttribute("aria-pressed", String(!isLight));
+}
 
 // ---------- Model loading (lazy, loaded once) ----------
 async function ensureModelLoaded() {
@@ -155,7 +173,7 @@ function computeVolumeMl(decision, weightGrams) {
 // ---------- Rendering ----------
 function updatePhotoCountAndControls() {
   const count = photos.length;
-  photoCountEl.textContent = count === 1 ? "1 photo loaded" : `${count} photos loaded`;
+  photoCountEl.textContent = `${count} LOADED`;
   previewWrapper.hidden = count === 0;
   analyzeBtn.disabled = count === 0 || isAnalyzing;
 }
@@ -237,7 +255,7 @@ function updateVolumeDisplay() {
   } else if (parsed.status === "invalid") {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeHintEl.textContent = "Please enter a positive weight in grams to estimate juice volume.";
+    volumeHintEl.textContent = "Enter a positive weight in grams to estimate juice volume.";
     volumeHintEl.hidden = false;
     volumeNoteEl.hidden = true;
   } else {
@@ -261,34 +279,38 @@ function renderBatchSummary() {
   batchLowEl.textContent = String(lowCount);
   batchLitersEl.textContent = `${(totalMl / 1000).toFixed(2)} L`;
 
-  if (weighed.length === 0) {
-    batchWeighedNoteEl.textContent = "No weighed oranges yet";
-  } else if (weighed.length === 1) {
-    batchWeighedNoteEl.textContent = "across 1 weighed orange";
-  } else {
-    batchWeighedNoteEl.textContent = `across ${weighed.length} weighed oranges`;
-  }
-
-  resetBatchBtn.disabled = total === 0;
-
   if (total > 0) {
     const highShare = (highCount / total) * 100;
     const lowShare = 100 - highShare;
+    batchHighPctEl.textContent = `${highShare.toFixed(0)}% of batch`;
+    batchLowPctEl.textContent = `${lowShare.toFixed(0)}% of batch`;
     batchSplitHighEl.style.width = `${highShare.toFixed(1)}%`;
     batchSplitLowEl.style.width = `${lowShare.toFixed(1)}%`;
     batchSplitWrapper.hidden = false;
   } else {
+    batchHighPctEl.textContent = "0% of batch";
+    batchLowPctEl.textContent = "0% of batch";
     batchSplitHighEl.style.width = "0%";
     batchSplitLowEl.style.width = "0%";
     batchSplitWrapper.hidden = true;
   }
+
+  if (weighed.length === 0) {
+    batchWeighedNoteEl.textContent = "No weighed units yet";
+  } else if (weighed.length === 1) {
+    batchWeighedNoteEl.textContent = "across 1 weighed unit";
+  } else {
+    batchWeighedNoteEl.textContent = `across ${weighed.length} weighed units`;
+  }
+
+  resetBatchBtn.disabled = total === 0;
 }
 
 // ---------- File handling ----------
 function resetPhotoTagsToPending() {
   photos.forEach((p) => {
     p.status = "pending";
-    p.tagText = "Ready to analyze";
+    p.tagText = "PENDING";
     p.cardClass = "";
     p.tagClass = "tag-pending";
   });
@@ -311,9 +333,9 @@ function addFiles(fileList) {
       id: nextPhotoId++,
       file,
       url,
-      name: file.name || `photo-${nextPhotoId}.jpg`,
+      name: file.name || `frame-${nextPhotoId}.jpg`,
       status: "pending",
-      tagText: "Ready to analyze",
+      tagText: "PENDING",
       cardClass: "",
       tagClass: "tag-pending"
     });
@@ -390,7 +412,7 @@ async function runAnalysis() {
         decodedImg = await loadDecodedImage(item.url);
       } catch (_err) {
         item.status = "error";
-        item.tagText = "Could not decode — skipped";
+        item.tagText = "DECODE ERR · SKIP";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-error";
         warnings.push(`"${item.name}" could not be decoded as an image and was skipped.`);
@@ -403,7 +425,7 @@ async function runAnalysis() {
 
       if (!top) {
         item.status = "error";
-        item.tagText = "Prediction failed — skipped";
+        item.tagText = "PRED ERR · SKIP";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-error";
         warnings.push(`"${item.name}" could not be analyzed and was skipped.`);
@@ -412,7 +434,7 @@ async function runAnalysis() {
 
       if (top.className === CLASS_NO_ORANGE) {
         item.status = "skipped";
-        item.tagText = "No orange detected — skipped";
+        item.tagText = "NO ORANGE · SKIP";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-skipped";
         skippedNoOrange += 1;
@@ -432,13 +454,13 @@ async function runAnalysis() {
       if (top.className === CLASS_HIGH) {
         highVotes += 1;
         item.status = "high";
-        item.tagText = `${CLASS_HIGH} · ${pctText}`;
+        item.tagText = `HIGH · ${pctText}`;
         item.cardClass = "is-high";
         item.tagClass = "tag-high";
       } else {
         lowVotes += 1;
         item.status = "low";
-        item.tagText = `${CLASS_LOW} · ${pctText}`;
+        item.tagText = `LOW · ${pctText}`;
         item.cardClass = "is-low";
         item.tagClass = "tag-low";
       }
@@ -484,16 +506,17 @@ async function runAnalysis() {
     noOrangeBanner.hidden = true;
     validResultContent.hidden = false;
 
-    // Verdict badge
+    // Classification output (no downstream routing prescription)
     verdictCard.classList.remove("is-high", "is-low");
+    const angleLabel = validCount === 1 ? "frame" : "frames";
     if (decision === CLASS_HIGH) {
       verdictCard.classList.add("is-high");
-      verdictTitle.textContent = "JUICE LINE — High yield (≥ 50%)";
-      verdictSub.textContent = `Recommended for juicing based on ${validCount} valid ${validCount === 1 ? "angle" : "angles"}.`;
+      verdictTitle.textContent = "HIGH YIELD (≥ 50%)";
+      verdictSub.textContent = `Mean prediction across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
     } else {
       verdictCard.classList.add("is-low");
-      verdictTitle.textContent = "FRESH MARKET — Low yield (< 50%)";
-      verdictSub.textContent = `Recommended for fresh sale based on ${validCount} valid ${validCount === 1 ? "angle" : "angles"}.`;
+      verdictTitle.textContent = "LOW YIELD (< 50%)";
+      verdictSub.textContent = `Mean prediction across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
     }
 
     // Bars (renormalized across High yield & Low yield so they sum to 100%)
@@ -502,9 +525,9 @@ async function runAnalysis() {
     highBarEl.style.width = `${highPct.toFixed(1)}%`;
     lowBarEl.style.width = `${lowPct.toFixed(1)}%`;
 
-    // Transparent raw average note when "No orange" probability is non-negligible
+    // Raw average transparency when "No orange" probability is non-negligible
     if (avgNoRaw > 0.005) {
-      rawAvgNoteEl.textContent = `Raw averages before normalizing: ${CLASS_HIGH} ${(avgHighRaw * 100).toFixed(1)}% · ${CLASS_LOW} ${(avgLowRaw * 100).toFixed(1)}% (${CLASS_NO_ORANGE} ${(avgNoRaw * 100).toFixed(1)}%).`;
+      rawAvgNoteEl.textContent = `Raw averages before normalization: ${CLASS_HIGH} ${(avgHighRaw * 100).toFixed(1)}% · ${CLASS_LOW} ${(avgLowRaw * 100).toFixed(1)}% (${CLASS_NO_ORANGE} ${(avgNoRaw * 100).toFixed(1)}%).`;
       rawAvgNoteEl.hidden = false;
     } else {
       rawAvgNoteEl.textContent = "";
@@ -513,13 +536,13 @@ async function runAnalysis() {
 
     // Angle agreement line
     const winningVotes = decision === CLASS_HIGH ? highVotes : lowVotes;
-    const skippedSuffix = skippedNoOrange > 0 ? ` — ${skippedNoOrange} skipped` : "";
+    const skippedSuffix = skippedNoOrange > 0 ? ` — ${skippedNoOrange} skipped (No orange)` : "";
     if (validCount === 1) {
-      agreementTextEl.textContent = `1/1 valid angle: ${decision}${skippedSuffix}`;
+      agreementTextEl.textContent = `Agreement: 1/1 valid frame (${decision})${skippedSuffix}`;
     } else if (highVotes === lowVotes) {
-      agreementTextEl.textContent = `${winningVotes}/${validCount} valid angles voted ${decision} (tie broken by average probability)${skippedSuffix}`;
+      agreementTextEl.textContent = `Agreement: ${winningVotes}/${validCount} valid frames voted ${decision} (tie broken by mean probability)${skippedSuffix}`;
     } else {
-      agreementTextEl.textContent = `${winningVotes}/${validCount} valid angles agree (${decision})${skippedSuffix}`;
+      agreementTextEl.textContent = `Agreement: ${winningVotes}/${validCount} valid frames (${decision})${skippedSuffix}`;
     }
 
     // Volume estimation
@@ -529,7 +552,6 @@ async function runAnalysis() {
     addBatchBtn.disabled = false;
     addBatchBtn.textContent = "Add to Batch";
 
-    // Smooth scroll on smaller screens so the verdict is immediately visible
     if (window.innerWidth <= 720) {
       resultSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -562,7 +584,7 @@ function addCurrentToBatch() {
 
   currentAnalysis.added = true;
   addBatchBtn.disabled = true;
-  addBatchBtn.textContent = "Added to Batch ✓";
+  addBatchBtn.textContent = "Added to Batch";
 
   renderBatchSummary();
 }
@@ -573,6 +595,9 @@ function resetBatch() {
 }
 
 // ---------- Event Listeners ----------
+themeLightBtn.addEventListener("click", () => setTheme("light"));
+themeDarkBtn.addEventListener("click", () => setTheme("dark"));
+
 fileInput.addEventListener("change", (event) => {
   addFiles(event.target.files);
   fileInput.value = "";
@@ -608,5 +633,6 @@ addBatchBtn.addEventListener("click", addCurrentToBatch);
 resetBatchBtn.addEventListener("click", resetBatch);
 
 // Initial render
+setTheme("light");
 updatePhotoCountAndControls();
 renderBatchSummary();
