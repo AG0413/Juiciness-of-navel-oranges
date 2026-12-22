@@ -1,4 +1,4 @@
-// Navel Orange Juiciness Classifier (v4.2)
+// Navel Orange Juiciness Classifier (v4.3)
 // Loads Teachable Machine model lazily from ./model/ and runs entirely client-side.
 
 const MODEL_URL = "./model/";
@@ -31,7 +31,6 @@ const analyzeBtn = document.getElementById("analyze-btn");
 const clearBtn = document.getElementById("clear-btn");
 
 const resultSection = document.getElementById("result-section");
-const resultMetaCodeEl = document.getElementById("result-meta-code");
 const noOrangeBanner = document.getElementById("no-orange-banner");
 const validResultContent = document.getElementById("valid-result-content");
 
@@ -43,15 +42,11 @@ const highPctEl = document.getElementById("high-pct");
 const highBarEl = document.getElementById("high-bar");
 const lowPctEl = document.getElementById("low-pct");
 const lowBarEl = document.getElementById("low-bar");
+const agreementTextEl = document.getElementById("agreement-text");
+const rawAvgNoteEl = document.getElementById("raw-avg-note");
 
-const diagValidEl = document.getElementById("diag-valid");
-const diagSkippedEl = document.getElementById("diag-skipped");
-const diagAgreementEl = document.getElementById("diag-agreement");
-const diagVotesEl = document.getElementById("diag-votes");
-const diagRawEl = document.getElementById("diag-raw");
-
-const volumeFormulaEl = document.getElementById("volume-formula");
 const volumeValueEl = document.getElementById("volume-value");
+const volumeFormulaEl = document.getElementById("volume-formula");
 const volumeHintEl = document.getElementById("volume-hint");
 
 const logStatusEl = document.getElementById("log-status");
@@ -78,9 +73,9 @@ let isAnalyzing = false;
 
 let nextPhotoId = 1;
 let nextEntryId = 1;
-let photos = []; // Array of { id, file, url, name, status, tagText, cardClass, tagClass }
-let currentAnalysis = null; // { entryId, logState: "logged"|"undone"|"reset", decision, avgHighRaw, avgLowRaw, avgNoRaw, highPct, lowPct, validCount, skippedCount, highVotes, lowVotes }
-let lineEntries = []; // Array of { id, decision, volumeMl (number | null) }
+let photos = [];
+let currentAnalysis = null;
+let lineEntries = [];
 
 // ---------- Theme Toggle ----------
 function setTheme(mode) {
@@ -181,7 +176,7 @@ function computeVolumeMl(decision, weightGrams) {
 // ---------- Rendering ----------
 function updatePhotoCountAndControls() {
   const count = photos.length;
-  photoCountEl.textContent = `${count} LOADED`;
+  photoCountEl.textContent = count === 1 ? "1 photo" : `${count} photos`;
   previewWrapper.hidden = count === 0;
   analyzeBtn.disabled = count === 0 || isAnalyzing;
 }
@@ -235,77 +230,70 @@ function renderThumbnails() {
 function clearResultDisplay() {
   currentAnalysis = null;
   resultSection.hidden = true;
-  resultMetaCodeEl.textContent = "AWAITING";
   noOrangeBanner.hidden = true;
   validResultContent.hidden = true;
   undoResultBtn.disabled = true;
-  undoResultBtn.textContent = "Undo Last Orange";
+  undoResultBtn.textContent = "Undo last orange";
 }
 
 function updateLogStatus() {
   if (!currentAnalysis) return;
 
   if (currentAnalysis.logState === "logged") {
-    logStatusEl.textContent = `LOGGED #${currentAnalysis.entryId} — Automatically added to line totals.`;
+    logStatusEl.textContent = "Automatically added to line totals.";
     logStatusEl.classList.remove("is-undone");
     const isTopEntry =
       lineEntries.length > 0 &&
       lineEntries[lineEntries.length - 1].id === currentAnalysis.entryId;
     undoResultBtn.disabled = !isTopEntry;
-    undoResultBtn.textContent = "Undo Last Orange";
+    undoResultBtn.textContent = "Undo last orange";
   } else if (currentAnalysis.logState === "undone") {
-    logStatusEl.textContent = `UNDONE #${currentAnalysis.entryId} — Excluded from line totals.`;
+    logStatusEl.textContent = "Removed from line totals.";
     logStatusEl.classList.add("is-undone");
     undoResultBtn.disabled = true;
     undoResultBtn.textContent = "Undone";
   } else {
-    logStatusEl.textContent = "RESET — Line totals cleared; unit is not counted.";
+    logStatusEl.textContent = "Line totals were reset; this orange is not counted.";
     logStatusEl.classList.add("is-undone");
     undoResultBtn.disabled = true;
-    undoResultBtn.textContent = "Not Counted";
+    undoResultBtn.textContent = "Not counted";
   }
 }
 
 function updateVolumeDisplay() {
   const parsed = parseWeight();
-
-  if (parsed.status === "invalid") {
-    weightErrorEl.hidden = false;
-  } else {
-    weightErrorEl.hidden = true;
-  }
+  weightErrorEl.hidden = parsed.status !== "invalid";
 
   if (!currentAnalysis) {
-    volumeFormulaEl.textContent = "CALC: weight (g) × 0.545 [HY] | weight (g) × 0.450 [LY] (n = 30 means)";
     return;
   }
 
   const isHigh = currentAnalysis.decision === CLASS_HIGH;
-  const factorText = isHigh ? "0.545" : "0.450";
-  const tagText = isHigh ? "HY" : "LY";
+  const pctLabel = isHigh ? "54.5%" : "45.0%";
+  const classLabel = isHigh ? "High yield" : "Low yield";
 
   let computedMl = null;
   if (parsed.status === "valid") {
     computedMl = computeVolumeMl(currentAnalysis.decision, parsed.value);
     volumeValueEl.textContent = `~${computedMl} mL`;
     volumeValueEl.hidden = false;
-    volumeFormulaEl.textContent = `CALC: ${parsed.value} g × ${factorText} [${tagText} mean, n = 30]`;
+    volumeFormulaEl.textContent = `${parsed.value} g × ${pctLabel} (${classLabel} average from 30 oranges)`;
+    volumeFormulaEl.hidden = false;
     volumeHintEl.hidden = true;
   } else if (parsed.status === "invalid") {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeFormulaEl.textContent = `CALC: weight (g) × ${factorText} [${tagText} mean, n = 30]`;
-    volumeHintEl.textContent = "Enter a positive numeric weight in grams to estimate juice volume.";
+    volumeFormulaEl.hidden = true;
+    volumeHintEl.textContent = "Enter a positive weight in grams to estimate juice volume.";
     volumeHintEl.hidden = false;
   } else {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeFormulaEl.textContent = `CALC: weight (g) × ${factorText} [${tagText} mean, n = 30]`;
-    volumeHintEl.textContent = "Enter unit weight (g) to estimate juice volume in mL. Weight only estimates volume and does not change the yield class.";
+    volumeFormulaEl.hidden = true;
+    volumeHintEl.textContent = "Enter the weight in grams to get a rough juice volume estimate in mL. Weight does not affect the yield class.";
     volumeHintEl.hidden = false;
   }
 
-  // Keep auto-logged line entry synced when weight is added or edited after analysis
   if (currentAnalysis.logState === "logged") {
     const entry = lineEntries.find((e) => e.id === currentAnalysis.entryId);
     if (entry) {
@@ -344,11 +332,11 @@ function renderLineTotals() {
   }
 
   if (weighed.length === 0) {
-    batchWeighedNoteEl.textContent = "No weighed units yet";
+    batchWeighedNoteEl.textContent = "No weighed oranges yet";
   } else if (weighed.length === 1) {
-    batchWeighedNoteEl.textContent = "across 1 weighed unit";
+    batchWeighedNoteEl.textContent = "from 1 weighed orange";
   } else {
-    batchWeighedNoteEl.textContent = `across ${weighed.length} weighed units`;
+    batchWeighedNoteEl.textContent = `from ${weighed.length} weighed oranges`;
   }
 
   undoBatchBtn.disabled = total === 0;
@@ -359,7 +347,7 @@ function renderLineTotals() {
 function resetPhotoTagsToPending() {
   photos.forEach((p) => {
     p.status = "pending";
-    p.tagText = "STAGED";
+    p.tagText = "Ready";
     p.cardClass = "";
     p.tagClass = "tag-pending";
   });
@@ -382,9 +370,9 @@ function addFiles(fileList) {
       id: nextPhotoId++,
       file,
       url,
-      name: file.name || `frame-${nextPhotoId}.jpg`,
+      name: file.name || `photo-${nextPhotoId}.jpg`,
       status: "pending",
-      tagText: "STAGED",
+      tagText: "Ready",
       cardClass: "",
       tagClass: "tag-pending"
     });
@@ -462,11 +450,11 @@ async function runAnalysis() {
         decodedImg = await loadDecodedImage(item.url);
       } catch (_err) {
         item.status = "error";
-        item.tagText = "DECODE ERR · SKIP";
+        item.tagText = "Could not read";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-error";
         skippedErrors += 1;
-        warnings.push(`"${item.name}" could not be decoded as an image and was skipped.`);
+        warnings.push(`"${item.name}" could not be read as an image and was skipped.`);
         continue;
       }
 
@@ -476,7 +464,7 @@ async function runAnalysis() {
 
       if (!top) {
         item.status = "error";
-        item.tagText = "PRED ERR · SKIP";
+        item.tagText = "Skipped";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-error";
         skippedErrors += 1;
@@ -486,7 +474,7 @@ async function runAnalysis() {
 
       if (top.className === CLASS_NO_ORANGE) {
         item.status = "skipped";
-        item.tagText = "NO ORANGE · SKIP";
+        item.tagText = "No orange · skipped";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-skipped";
         skippedNoOrange += 1;
@@ -502,17 +490,17 @@ async function runAnalysis() {
       sumNo += probNo;
       validCount += 1;
 
-      const pctText = `${(top.probability * 100).toFixed(1)}%`;
+      const pctText = `${(top.probability * 100).toFixed(0)}%`;
       if (top.className === CLASS_HIGH) {
         highVotes += 1;
         item.status = "high";
-        item.tagText = `HY · ${pctText}`;
+        item.tagText = `High yield · ${pctText}`;
         item.cardClass = "is-high";
         item.tagClass = "tag-high";
       } else {
         lowVotes += 1;
         item.status = "low";
-        item.tagText = `LY · ${pctText}`;
+        item.tagText = `Low yield · ${pctText}`;
         item.cardClass = "is-low";
         item.tagClass = "tag-low";
       }
@@ -525,7 +513,6 @@ async function runAnalysis() {
 
     if (validCount === 0) {
       currentAnalysis = null;
-      resultMetaCodeEl.textContent = "NO TARGET";
       noOrangeBanner.hidden = false;
       validResultContent.hidden = true;
       return;
@@ -540,9 +527,8 @@ async function runAnalysis() {
     const lowPct = 100 - highPct;
 
     const decision = avgHighRaw >= avgLowRaw ? CLASS_HIGH : CLASS_LOW;
-    const totalSkipped = skippedNoOrange + skippedErrors;
 
-    // Automatically log this orange to cumulative line totals
+    // Automatically log this orange to line totals
     const parsedWeight = parseWeight();
     const volumeMl =
       parsedWeight.status === "valid"
@@ -561,52 +547,52 @@ async function runAnalysis() {
       highPct,
       lowPct,
       validCount,
-      skippedCount: totalSkipped,
+      skippedCount: skippedNoOrange + skippedErrors,
       highVotes,
       lowVotes
     };
 
     noOrangeBanner.hidden = true;
     validResultContent.hidden = false;
-    resultMetaCodeEl.textContent = `UNIT #${entryId} · ${validCount} VALID`;
 
-    // Classification output
     verdictCard.classList.remove("is-high", "is-low");
-    const angleLabel = validCount === 1 ? "frame" : "frames";
+    const photoLabel = validCount === 1 ? "photo" : "photos";
     if (decision === CLASS_HIGH) {
       verdictCard.classList.add("is-high");
-      verdictTitle.textContent = "HIGH YIELD (≥ 50%)";
-      verdictSub.textContent = `Mean across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
+      verdictTitle.textContent = "High yield (≥ 50%)";
+      verdictSub.textContent = `Average across ${validCount} valid ${photoLabel}.`;
     } else {
       verdictCard.classList.add("is-low");
-      verdictTitle.textContent = "LOW YIELD (< 50%)";
-      verdictSub.textContent = `Mean across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
+      verdictTitle.textContent = "Low yield (< 50%)";
+      verdictSub.textContent = `Average across ${validCount} valid ${photoLabel}.`;
     }
 
-    // Normalized bars (sum to 100%)
     highPctEl.textContent = `${highPct.toFixed(1)}%`;
     lowPctEl.textContent = `${lowPct.toFixed(1)}%`;
     highBarEl.style.width = `${highPct.toFixed(1)}%`;
     lowBarEl.style.width = `${lowPct.toFixed(1)}%`;
 
-    // Diagnostic telemetry grid
-    diagValidEl.textContent = String(validCount);
-    diagSkippedEl.textContent = String(totalSkipped);
-
     const winningVotes = decision === CLASS_HIGH ? highVotes : lowVotes;
+    const skippedParts = [];
+    if (skippedNoOrange > 0) skippedParts.push(`${skippedNoOrange} no orange`);
+    if (skippedErrors > 0) skippedParts.push(`${skippedErrors} unreadable`);
+    const skippedSuffix = skippedParts.length > 0 ? ` (${skippedParts.join(", ")} skipped)` : "";
+
     if (validCount === 1) {
-      diagAgreementEl.textContent = "1/1 (100%)";
-      diagVotesEl.textContent = "single frame";
+      agreementTextEl.textContent = `Based on 1 valid photo${skippedSuffix}.`;
     } else if (highVotes === lowVotes) {
-      diagAgreementEl.textContent = `${winningVotes}/${validCount} · TIE`;
-      diagVotesEl.textContent = "broken by mean";
+      agreementTextEl.textContent = `${winningVotes} of ${validCount} photos predicted ${decision} — tie decided by average score${skippedSuffix}.`;
     } else {
-      const pctAgree = Math.round((winningVotes / validCount) * 100);
-      diagAgreementEl.textContent = `${winningVotes}/${validCount} (${pctAgree}%)`;
-      diagVotesEl.textContent = `HY ${highVotes} · LY ${lowVotes}`;
+      agreementTextEl.textContent = `${winningVotes} of ${validCount} photos agreed on ${decision}${skippedSuffix}.`;
     }
 
-    diagRawEl.textContent = `${(avgHighRaw * 100).toFixed(1)} / ${(avgLowRaw * 100).toFixed(1)} / ${(avgNoRaw * 100).toFixed(1)}%`;
+    if (avgNoRaw > 0.005) {
+      rawAvgNoteEl.textContent = `Raw model averages before scaling: High yield ${(avgHighRaw * 100).toFixed(1)}%, Low yield ${(avgLowRaw * 100).toFixed(1)}%, No orange ${(avgNoRaw * 100).toFixed(1)}%.`;
+      rawAvgNoteEl.hidden = false;
+    } else {
+      rawAvgNoteEl.textContent = "";
+      rawAvgNoteEl.hidden = true;
+    }
 
     updateVolumeDisplay();
     renderLineTotals();
@@ -617,11 +603,11 @@ async function runAnalysis() {
     }
   } catch (_err) {
     showModelError(
-      "Model files could not be loaded from ./model/. Check that model.json, metadata.json, and weights.bin are uploaded."
+      "Could not load the model from ./model/. Make sure model.json, metadata.json, and weights.bin are uploaded."
     );
   } finally {
     isAnalyzing = false;
-    analyzeBtn.textContent = "Analyze Orange";
+    analyzeBtn.textContent = "Analyze orange";
     clearBtn.disabled = false;
     updatePhotoCountAndControls();
   }
