@@ -8,6 +8,8 @@ This tool supports sorting-line operators and quality-control staff who need to 
 
 The user uploads one or more photos of the same orange turned in different positions (with the navel visible) and can optionally enter its weight in grams. The interface classifies the fruit as `High yield` (≥ 50%) or `Low yield` (< 50%), ignores `No orange` photos automatically, and gives a rough juice volume estimate in mL.
 
+For each whole orange, the tool combines the uploaded photos from different orientations into one overall classification by averaging their scores. This reflects how industrial sorting works: on a sorting belt, a single orange is also rotated so cameras can take photos of it from different angles for analysis. The difference is that industrial machines normally check those photos one by one, whereas this tool looks at them together because all photos of the same orange are already there.
+
 ## 2. Model Type: Teachable Machine or Roboflow
 
 - [x] Teachable Machine
@@ -65,10 +67,6 @@ Once this repo is live, submit a pull request to the class gallery repo
 adding your entry — see its `CONTRIBUTING.md` for the (browser-only,
 no local git needed) steps. This is how the instructor and the rest of
 the class find your project.
-
-## Repository Structure
-
-
 
 ## Repository Structure
 
