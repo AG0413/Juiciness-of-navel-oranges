@@ -3,34 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fundamentals Pipeline</title>
+  <title>Navel Orange Juiciness Inspector</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <h1>Navel Orange Yield Inspector</h1>
+        <p class="subtitle">Multi-angle juice yield &amp; volume estimator — complementary to optical defect sorting.</p>
+      </div>
+    </header>
 
-  <header>
-    <h1>My Fundamentals Pipeline</h1>
-    <p>Replace this with a one-line description of your component/challenge.</p>
-  </header>
+    <main>
+      <div class="instruction-banner" role="note">
+        Upload multiple photos of the same orange from different angles. Keep the navel visible in every photo.
+      </div>
 
-  <main>
-    <!-- Camera / input feed -->
-    <section id="input-section">
-      <video id="webcam" autoplay playsinline></video>
-      <canvas id="output-canvas"></canvas>
-    </section>
+      <div id="model-error" class="alert alert-error" role="alert" hidden></div>
 
-    <!-- Prediction / result display -->
-    <section id="result-section">
-      <div id="label-container"></div>
-    </section>
+      <!-- Input Card -->
+      <section class="card" aria-labelledby="input-heading">
+        <div class="card-header">
+          <h2 id="input-heading">1. Orange Inspection Input</h2>
+          <span id="photo-count" class="meta-pill">0 photos loaded</span>
+        </div>
 
-    <button id="start-btn">Start</button>
-  </main>
+        <label for="file-input" id="drop-zone" class="upload-zone">
+          <input
+            id="file-input"
+            class="sr-only"
+            type="file"
+            accept="image/*"
+            multiple
+          />
+          <span class="upload-icon" aria-hidden="true">+</span>
+          <span class="upload-title">Choose photos or drag &amp; drop here</span>
+          <span class="upload-hint">Select one or more angles of the same navel orange (navel visible). You can add more photos anytime.</span>
+        </label>
 
-  <footer>
-    <p>Built for the Technology-Driven Design module, University of Antwerp.</p>
-  </footer>
+        <div id="photo-warning" class="alert alert-warning" role="status" hidden></div>
+
+        <div id="preview-wrapper" class="preview-wrapper" hidden>
+          <div class="preview-toolbar">
+            <span class="preview-label">Loaded angles</span>
+            <label for="file-input" class="link-btn">+ Add more photos</label>
+          </div>
+          <div id="thumbnail-grid" class="thumbnail-grid"></div>
+        </div>
+
+        <div class="input-row">
+          <div class="weight-field">
+            <label for="weight-input">Weight (g) <span class="optional-tag">optional</span></label>
+            <div class="weight-control">
+              <input
+                id="weight-input"
+                type="number"
+                min="1"
+                step="1"
+                inputmode="decimal"
+                placeholder="230"
+                autocomplete="off"
+              />
+              <span class="unit-suffix" aria-hidden="true">g</span>
+            </div>
+            <p id="weight-error" class="field-error" hidden>Please enter a positive weight in grams.</p>
+          </div>
+
+          <div class="action-buttons">
+            <button id="analyze-btn" type="button" class="btn btn-primary" disabled>
+              Analyze Orange
+            </button>
+            <button id="clear-btn" type="button" class="btn btn-secondary">
+              Clear / Next Orange
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Result Card -->
+      <section id="result-section" class="card" aria-labelledby="result-heading" aria-live="polite" hidden>
+        <div class="card-header">
+          <h2 id="result-heading">2. Sorting Result</h2>
+        </div>
+
+        <div id="no-orange-banner" class="alert alert-warning" hidden>
+          No navel orange detected in these photos. Please upload clear photos with the navel visible.
+        </div>
+
+        <div id="valid-result-content" hidden>
+          <div id="verdict-card" class="verdict-card">
+            <span id="verdict-kicker" class="verdict-kicker">Sorting Decision</span>
+            <p id="verdict-title" class="verdict-title"></p>
+            <p id="verdict-sub" class="verdict-sub"></p>
+          </div>
+
+          <div class="metrics-block">
+            <div class="bar-group">
+              <div class="bar-label-row">
+                <span>High yield (&ge; 50%)</span>
+                <strong id="high-pct">0.0%</strong>
+              </div>
+              <div class="bar-track" role="img" aria-label="High yield probability bar">
+                <div id="high-bar" class="bar-fill bar-high" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="bar-group">
+              <div class="bar-label-row">
+                <span>Low yield (&lt; 50%)</span>
+                <strong id="low-pct">0.0%</strong>
+              </div>
+              <div class="bar-track" role="img" aria-label="Low yield probability bar">
+                <div id="low-bar" class="bar-fill bar-low" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <p id="agreement-text" class="agreement-line"></p>
+            <p id="raw-avg-note" class="subtle-note" hidden></p>
+          </div>
+
+          <div class="volume-box">
+            <div class="volume-header">
+              <span class="volume-label">Estimated juice volume</span>
+              <span id="volume-value" class="volume-value" hidden></span>
+            </div>
+            <p id="volume-hint" class="subtle-note">Enter weight (g) to estimate juice volume in mL.</p>
+            <p id="volume-note" class="subtle-note" hidden>
+              Based on n = 30 sample means (54.5% for High yield, 45.0% for Low yield). Weight estimates mL volume, not the yield class.
+            </p>
+          </div>
+
+          <div class="result-footer">
+            <button id="add-batch-btn" type="button" class="btn btn-primary" disabled>
+              Add to Batch
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Batch Summary Card -->
+      <section class="card" aria-labelledby="batch-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="batch-heading">3. Batch Summary</h2>
+            <p class="card-subtitle">Stored in memory only — resets when you reload the page.</p>
+          </div>
+          <button id="reset-batch-btn" type="button" class="btn btn-ghost" disabled>
+            Reset Batch
+          </button>
+        </div>
+
+        <div class="batch-grid">
+          <div class="stat-tile">
+            <span class="stat-label">Total Inspected</span>
+            <strong id="batch-total" class="stat-value">0</strong>
+          </div>
+          <div class="stat-tile stat-high">
+            <span class="stat-label">High yield (Juice Line)</span>
+            <strong id="batch-high" class="stat-value">0</strong>
+          </div>
+          <div class="stat-tile stat-low">
+            <span class="stat-label">Low yield (Fresh Market)</span>
+            <strong id="batch-low" class="stat-value">0</strong>
+          </div>
+          <div class="stat-tile stat-volume">
+            <span class="stat-label">Est. Total Juice</span>
+            <strong id="batch-liters" class="stat-value">0.00 L</strong>
+            <span id="batch-weighed-note" class="stat-sub">No weighed oranges yet</span>
+          </div>
+        </div>
+
+        <div id="batch-split-wrapper" class="batch-split-wrapper" hidden>
+          <div class="split-track" aria-hidden="true">
+            <div id="batch-split-high" class="split-high" style="width: 0%;"></div>
+            <div id="batch-split-low" class="split-low" style="width: 0%;"></div>
+          </div>
+          <div class="split-legend">
+            <span><span class="dot dot-high"></span>Juice Line</span>
+            <span><span class="dot dot-low"></span>Fresh Market</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Built for Technology-Driven Design — runs entirely in your browser; no photos leave your device.</p>
+    </footer>
+  </div>
 
   <!-- Teachable Machine library (remove if using Roboflow) -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
