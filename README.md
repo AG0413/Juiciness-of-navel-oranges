@@ -1,37 +1,38 @@
-# [Project Title]
+# [Navel Orange Juiciness Classifier]
 
 > Fundamentals Pipeline assignment — Technology-Driven Design, University of Antwerp
 
 ## 1. Component / Challenge Chosen
-<!-- Describe the fundamentals challenge or component this pipeline addresses. What problem does it solve, and why did you pick it? -->
+
+This tool supports sorting-line operators and quality-control staff who need to estimate the internal juice yield of navel oranges from external camera images — complementary to existing optical defect sorting. General image tools can recognize an orange, but cannot judge how much juice is inside.
+
+The user uploads one or more angles of the same orange (navel visible) and optionally enters its weight in grams. The interface classifies the fruit as `High yield` (≥ 50%) or `Low yield` (< 50%), ignores `No orange` frames automatically, and provides a rough juice volume estimate in mL.
 
 ## 2. Model Type: Teachable Machine or Roboflow
-<!-- Delete the option you did not use. -->
 
 - [ ] Teachable Machine
-- [ ] Roboflow
 
 ## 3. Model Files / API Details
-<!--
-Teachable Machine: export via "Export Model > Download my model" (TensorFlow.js
-tab) and commit the three files (model.json, weights.bin, metadata.json) into
-a /model folder in this repo — see the worksheet for exact steps. Point
-MODEL_URL in script.js at "./model/". Keeping your own copy means your
-interface doesn't depend on Google's hosting staying up.
-Roboflow: do NOT commit your API key. Describe how the key is supplied
-(e.g. prompted client-side, or via config.js, which is gitignored) and link
-the Roboflow project/version used.
--->
 
-- Model files location: `/model` (Teachable Machine) or API details (Roboflow):
-- API key handling (Roboflow only):
+All model files are stored locally in `./model/` and run entirely in the browser (no images or data leave the device):
+- `./model/model.json`
+- `./model/metadata.json`
+- `./model/weights.bin`
+
+Resized training images (`224×224`) are stored per class in `./images/`. Held-out test images are kept separate from training and are not published in this repository.
 
 ## 4. Known Limitations
-<!-- Be honest — this is graded as documentation quality, not as a penalty. E.g. lighting sensitivity, class confusion, latency, mobile camera issues, etc. -->
 
--
--
--
+**Small dataset:** Trained and validated on 30 navel oranges in total (26 training, 4 held-out for separate testing).
+- **Overall validation accuracy:** 90.0% across 200 validation samples (`High yield`: 0.91, `n = 87`; `Low yield`: 0.86, `n = 86`; `No orange`: 1.00, `n = 27`).
+- **Class confusion near 50%:** `No orange` is never confused with oranges. All 20 validation errors occur between `High yield` and `Low yield` (12 `Low yield` predicted as `High yield`, 8 `High yield` predicted as `Low yield`), showing a slight bias toward `High yield`.
+- **External vs. internal variation:** Smoother peels averaged higher yield (53.1% vs. 46.9% for rough peels), yet one rough-peel orange still yielded 57.5% (130 mL). External appearance alone cannot capture every outlier.
+- **Orientation constraint:** All orange training photos kept the navel visible; stem-side views are not yet supported.
+- **Held-out preview check (Table 1):**
+  - `High yield` sample (52.74%): 79%–100% across dark and light backgrounds
+  - `Low yield` sample (43.75%): 92%–100% across dark and light backgrounds
+  - `No orange` samples (apple, tomato, empty backgrounds, creased green cloth): 99%–100%
+- **Prototype scope:** Line totals are stored in session memory only (reset on reload) with no database or CSV export.
 
 ## 5. Screenshot / GIF
 <!-- Add an image or GIF of the app running and reference it here. -->
