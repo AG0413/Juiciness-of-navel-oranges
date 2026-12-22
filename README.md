@@ -8,7 +8,7 @@ This tool supports sorting-line operators and quality-control staff who need to 
 
 The user uploads one or more photos of the same orange turned in different positions (with the navel visible) and can optionally enter its weight in grams. The interface classifies the fruit as `High yield` (≥ 50%) or `Low yield` (< 50%), ignores `No orange` photos automatically, and gives a rough juice volume estimate in mL.
 
-For each whole orange, the tool combines the uploaded photos from different orientations into one overall classification by averaging their scores. This reflects how industrial sorting works: on a sorting belt, a single orange is also rotated so cameras can take photos of it from different angles for analysis. The difference is that industrial machines normally check those photos one by one, whereas this tool looks at them together because all photos of the same orange are already there.
+For each whole orange, the tool averages the predictions across all uploaded orientations to produce one overall result. On a real sorting belt, each orange is also rotated in front of the cameras so multiple sides are captured. Industrial lines usually evaluate those frames individually, which works well when looking for local peel defects. Because juice yield is a property of the whole fruit, combining all angles here gives a fairer and more reliable prediction than relying on a single view.
 
 ## 2. Model Type: Teachable Machine or Roboflow
 
