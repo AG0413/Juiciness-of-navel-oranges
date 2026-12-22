@@ -1,27 +1,42 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Navel Orange Yield Inspector</title>
+  <title>Navel Orange Juiciness Classifier</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="page-shell">
     <header class="site-header">
-      <div class="header-text">
-        <h1>Navel Orange Yield Inspector</h1>
-        <p class="subtitle">Multi-angle optical yield &amp; volume estimator</p>
+      <div class="header-main">
+        <div class="header-text">
+          <div class="header-eyebrow">OPTICAL SORTING · INSPECTION MODULE</div>
+          <h1>Navel Orange Juiciness Classifier</h1>
+          <p class="subtitle">Multi-angle juice yield classification &amp; mass-based volume estimator</p>
+        </div>
+        <div class="theme-switch" role="group" aria-label="Color theme">
+          <button id="theme-dark-btn" type="button" class="theme-btn is-active" aria-pressed="true">Dark</button>
+          <button id="theme-light-btn" type="button" class="theme-btn" aria-pressed="false">Light</button>
+        </div>
       </div>
-      <div class="theme-switch" role="group" aria-label="Color theme">
-        <button id="theme-light-btn" type="button" class="theme-btn is-active" aria-pressed="true">Light</button>
-        <button id="theme-dark-btn" type="button" class="theme-btn" aria-pressed="false">Dark</button>
+
+      <div class="telemetry-bar" aria-live="polite">
+        <div class="telemetry-items">
+          <span class="tel-item"><span class="tel-key">MODEL</span> <span class="tel-val">./model/ (224px)</span></span>
+          <span class="tel-item"><span class="tel-key">CLASSES</span> <span class="tel-val">3 [HY / LY / NO]</span></span>
+          <span class="tel-item"><span class="tel-key">EXEC</span> <span class="tel-val">CLIENT-SIDE</span></span>
+        </div>
+        <div id="sys-status" class="sys-status state-idle">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="sys-status-text">STATUS: STANDBY</span>
+        </div>
       </div>
     </header>
 
     <main>
       <div class="spec-bar" role="note">
-        <span class="spec-tag">INPUT SPEC</span>
+        <span class="spec-tag">INPUT_SPEC</span>
         <span>Upload multiple photos of the same orange from different angles. Keep the navel visible in every frame.</span>
       </div>
 
@@ -30,7 +45,7 @@
       <!-- 01 / Input Panel -->
       <section class="panel" aria-labelledby="input-heading">
         <div class="panel-header">
-          <h2 id="input-heading">01 / Image Input</h2>
+          <h2 id="input-heading"><span class="sec-idx">01</span> Image Input</h2>
           <span id="photo-count" class="meta-code">0 LOADED</span>
         </div>
 
@@ -42,23 +57,24 @@
             accept="image/*"
             multiple
           />
+          <span class="upload-code">[ DROP ZONE / MULTI-ANGLE ]</span>
           <span class="upload-title">Select images or drop files here</span>
-          <span class="upload-hint">Accepts multiple angles of one navel orange (navel visible). Additional frames can be appended before analysis.</span>
+          <span class="upload-hint">Multiple orientations of one navel orange (navel visible). Additional frames can be appended before analysis.</span>
         </label>
 
         <div id="photo-warning" class="alert alert-warning" role="status" hidden></div>
 
         <div id="preview-wrapper" class="preview-wrapper" hidden>
           <div class="preview-toolbar">
-            <span class="preview-label">Loaded frames</span>
-            <label for="file-input" class="link-btn">+ Add frames</label>
+            <span class="preview-label">Staged Frames</span>
+            <label for="file-input" class="link-btn">+ Append Frames</label>
           </div>
           <div id="thumbnail-grid" class="thumbnail-grid"></div>
         </div>
 
         <div class="control-row">
           <div class="weight-field">
-            <label for="weight-input">Unit weight (g) <span class="optional-tag">[optional]</span></label>
+            <label for="weight-input">Unit Weight (g) <span class="optional-tag">[OPTIONAL]</span></label>
             <div class="weight-control">
               <input
                 id="weight-input"
@@ -71,7 +87,7 @@
               />
               <span class="unit-suffix" aria-hidden="true">g</span>
             </div>
-            <p id="weight-error" class="field-error" hidden>Enter a positive weight in grams.</p>
+            <p id="weight-error" class="field-error" hidden>Enter a positive numeric weight in grams.</p>
           </div>
 
           <div class="action-buttons">
@@ -85,14 +101,15 @@
         </div>
       </section>
 
-      <!-- 02 / Classification Result -->
+      <!-- 02 / Classification Output -->
       <section id="result-section" class="panel" aria-labelledby="result-heading" aria-live="polite" hidden>
         <div class="panel-header">
-          <h2 id="result-heading">02 / Classification Result</h2>
+          <h2 id="result-heading"><span class="sec-idx">02</span> Classification Output</h2>
+          <span id="result-meta-code" class="meta-code">AWAITING</span>
         </div>
 
         <div id="no-orange-banner" class="alert alert-warning" hidden>
-          No navel orange detected in these photos. Nothing was added to the line totals.
+          NO TARGET — No navel orange detected in the submitted frames. Nothing was added to line totals.
         </div>
 
         <div id="valid-result-content" hidden>
@@ -105,7 +122,7 @@
           <div class="metrics-block">
             <div class="meter-row">
               <div class="meter-label-row">
-                <span>High yield (&ge; 50%)</span>
+                <span>HIGH YIELD (&ge; 50%)</span>
                 <strong id="high-pct" class="mono-val">0.0%</strong>
               </div>
               <div class="meter-track" role="img" aria-label="High yield probability bar">
@@ -115,7 +132,7 @@
 
             <div class="meter-row">
               <div class="meter-label-row">
-                <span>Low yield (&lt; 50%)</span>
+                <span>LOW YIELD (&lt; 50%)</span>
                 <strong id="low-pct" class="mono-val">0.0%</strong>
               </div>
               <div class="meter-track" role="img" aria-label="Low yield probability bar">
@@ -123,23 +140,44 @@
               </div>
             </div>
 
-            <p id="agreement-text" class="agreement-line"></p>
-            <p id="raw-avg-note" class="subtle-note" hidden></p>
+            <div class="readout-grid" role="group" aria-label="Inference diagnostics">
+              <div class="readout-cell">
+                <span class="readout-label">Valid Frames</span>
+                <strong id="diag-valid" class="readout-val mono-val">0</strong>
+                <span class="readout-sub">included in mean</span>
+              </div>
+              <div class="readout-cell">
+                <span class="readout-label">Skipped Frames</span>
+                <strong id="diag-skipped" class="readout-val mono-val">0</strong>
+                <span class="readout-sub">no orange / error</span>
+              </div>
+              <div class="readout-cell">
+                <span class="readout-label">Frame Agreement</span>
+                <strong id="diag-agreement" class="readout-val mono-val">-</strong>
+                <span id="diag-votes" class="readout-sub mono-val">-</span>
+              </div>
+              <div class="readout-cell readout-wide">
+                <span class="readout-label">Raw Mean [HY / LY / NO]</span>
+                <strong id="diag-raw" class="readout-val mono-val">-</strong>
+                <span class="readout-sub">pre-normalization output</span>
+              </div>
+            </div>
           </div>
 
           <div class="volume-box">
             <div class="volume-header">
-              <span class="volume-label">Estimated juice volume</span>
+              <div>
+                <span class="volume-label">Est. Juice Volume</span>
+                <span id="volume-formula" class="volume-formula mono-val">MODEL: w &times; 0.545 [HY] | w &times; 0.450 [LY] (n = 30 means)</span>
+              </div>
               <span id="volume-value" class="volume-value mono-val" hidden></span>
             </div>
-            <p id="volume-hint" class="subtle-note">Enter weight (g) to estimate juice volume in mL.</p>
-            <p id="volume-note" class="subtle-note" hidden>
-              Based on n = 30 sample means (54.5% for High yield, 45.0% for Low yield). Weight estimates mL volume, not the yield class.
-            </p>
+            <p class="subtle-note mono-val">YIELD DEF: (juice volume in mL &divide; orange weight in g) &times; 100</p>
+            <p id="volume-hint" class="subtle-note">Enter unit weight (g) to estimate juice volume in mL. Weight does not alter the yield class.</p>
           </div>
 
           <div class="log-bar">
-            <span id="log-status" class="log-status">Automatically added to line totals.</span>
+            <span id="log-status" class="log-status">LOGGED — Automatically added to line totals.</span>
             <button id="undo-result-btn" type="button" class="btn btn-secondary">
               Undo Last Orange
             </button>
@@ -151,8 +189,8 @@
       <section class="panel" aria-labelledby="batch-heading">
         <div class="panel-header">
           <div>
-            <h2 id="batch-heading">03 / Line Totals</h2>
-            <p class="panel-subtitle">Automatic cumulative count per inspected orange — resets on page reload.</p>
+            <h2 id="batch-heading"><span class="sec-idx">03</span> Line Totals</h2>
+            <p class="panel-subtitle">Session-memory accumulator per inspected orange — resets on page reload.</p>
           </div>
           <div class="header-actions">
             <button id="undo-batch-btn" type="button" class="btn btn-ghost" disabled>
@@ -171,12 +209,12 @@
             <span class="stat-sub">total counted</span>
           </div>
           <div class="stat-cell cell-high">
-            <span class="stat-label">High yield (&ge; 50%)</span>
+            <span class="stat-label">High Yield (&ge; 50%)</span>
             <strong id="batch-high" class="stat-value mono-val">0</strong>
             <span id="batch-high-pct" class="stat-sub mono-val">0% of total</span>
           </div>
           <div class="stat-cell cell-low">
-            <span class="stat-label">Low yield (&lt; 50%)</span>
+            <span class="stat-label">Low Yield (&lt; 50%)</span>
             <strong id="batch-low" class="stat-value mono-val">0</strong>
             <span id="batch-low-pct" class="stat-sub mono-val">0% of total</span>
           </div>
@@ -193,15 +231,15 @@
             <div id="batch-split-low" class="split-low" style="width: 0%;"></div>
           </div>
           <div class="split-legend">
-            <span><span class="swatch swatch-high"></span>High yield (&ge; 50%)</span>
-            <span><span class="swatch swatch-low"></span>Low yield (&lt; 50%)</span>
+            <span><span class="swatch swatch-high"></span>HIGH YIELD (&ge; 50%)</span>
+            <span><span class="swatch swatch-low"></span>LOW YIELD (&lt; 50%)</span>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <p>Technology-Driven Design — local browser inference only; no images or data leave this device. &middot; v3</p>
+      <p class="mono-val">TECHNOLOGY-DRIVEN DESIGN · LOCAL BROWSER INFERENCE ONLY · NO DATA LEAVES THIS DEVICE · BUILD v4.1</p>
     </footer>
   </div>
 
