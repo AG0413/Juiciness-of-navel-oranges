@@ -32,7 +32,7 @@ Resized training images (`224×224`) are stored per class in `./images/`. Held-o
 - **Borderline oranges:** Non-oranges were never mistaken for oranges. All 20 mistakes were between `High yield` and `Low yield` (12 low-yield oranges were predicted as high yield, and 8 high-yield oranges as low yield), so the model leans slightly toward `High yield`.
 - **Outside look isn't everything:** Oranges with smoother peels had more juice on average (53.1%) than rougher ones (46.9%), but there are exceptions — one rough-peel orange still gave 57.5% juice (130 mL).
 - **Required photo angle:** All orange training photos showed the navel side. Photos showing only the stem side are not supported yet.
-- **Check on separate test photos (Table 1):**
+- **Check on separate test photos:**
   - `High yield` orange (52.74%): scored 79%–100% on both dark and light backgrounds
   - `Low yield` orange (43.75%): scored 92%–100% on both dark and light backgrounds
   - `No orange` items (apple, tomato, empty backgrounds, creased green cloth): scored 99%–100%
@@ -74,10 +74,11 @@ the class find your project.
 ├── index.html
 ├── style.css
 ├── script.js
+├── model/               # Teachable Machine export (model.json, metadata.json, weights.bin)
 ├── images/              # one subfolder per class — see note below
-│   ├── part-7/
-│   ├── part-2/
-│   └── ...
+│   ├── High_yield/
+│   ├── Low_yield/
+│   └── No_orange/
 ├── demo.gif             # screenshot or short screen recording
 └── README.md
 ```
@@ -86,7 +87,7 @@ the class find your project.
 working resolution), a typical photo compresses to roughly 15–30 KB, so
 even a full set — 500 images × several classes — comes to well under
 100 MB, comfortably inside GitHub's limits. Commit the real thing, one
-subfolder per class (`images/part-7/`, `images/part-2/`, ...), not a
+subfolder per class (`images/High_yield/`, `images/Low_yield/`, `images/No_orange/`), not a
 token sample.
 
 This is for *reloading*, not browsing — Teachable Machine sessions
