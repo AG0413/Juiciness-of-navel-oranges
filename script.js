@@ -1,4 +1,4 @@
-// Navel Orange Yield Inspector (v3)
+// Navel Orange Juiciness Classifier (v4.1)
 // Loads Teachable Machine model lazily from ./model/ and runs entirely client-side.
 
 const MODEL_URL = "./model/";
@@ -12,8 +12,10 @@ const HIGH_YIELD_MEAN_FACTOR = 0.545; // 54.5%
 const LOW_YIELD_MEAN_FACTOR = 0.450;  // 45.0%
 
 // DOM references
-const themeLightBtn = document.getElementById("theme-light-btn");
 const themeDarkBtn = document.getElementById("theme-dark-btn");
+const themeLightBtn = document.getElementById("theme-light-btn");
+const sysStatusEl = document.getElementById("sys-status");
+const sysStatusTextEl = document.getElementById("sys-status-text");
 
 const dropZone = document.getElementById("drop-zone");
 const fileInput = document.getElementById("file-input");
@@ -31,6 +33,7 @@ const analyzeBtn = document.getElementById("analyze-btn");
 const clearBtn = document.getElementById("clear-btn");
 
 const resultSection = document.getElementById("result-section");
+const resultMetaCodeEl = document.getElementById("result-meta-code");
 const noOrangeBanner = document.getElementById("no-orange-banner");
 const validResultContent = document.getElementById("valid-result-content");
 
@@ -42,12 +45,16 @@ const highPctEl = document.getElementById("high-pct");
 const highBarEl = document.getElementById("high-bar");
 const lowPctEl = document.getElementById("low-pct");
 const lowBarEl = document.getElementById("low-bar");
-const agreementTextEl = document.getElementById("agreement-text");
-const rawAvgNoteEl = document.getElementById("raw-avg-note");
 
+const diagValidEl = document.getElementById("diag-valid");
+const diagSkippedEl = document.getElementById("diag-skipped");
+const diagAgreementEl = document.getElementById("diag-agreement");
+const diagVotesEl = document.getElementById("diag-votes");
+const diagRawEl = document.getElementById("diag-raw");
+
+const volumeFormulaEl = document.getElementById("volume-formula");
 const volumeValueEl = document.getElementById("volume-value");
 const volumeHintEl = document.getElementById("volume-hint");
-const volumeNoteEl = document.getElementById("volume-note");
 
 const logStatusEl = document.getElementById("log-status");
 const undoResultBtn = document.getElementById("undo-result-btn");
@@ -66,7 +73,7 @@ const batchSplitHighEl = document.getElementById("batch-split-high");
 const batchSplitLowEl = document.getElementById("batch-split-low");
 
 // In-memory state only (no localStorage, sessionStorage, or cookies)
-let currentTheme = "light";
+let currentTheme = "dark";
 let model = null;
 let modelLoadPromise = null;
 let isAnalyzing = false;
@@ -77,16 +84,21 @@ let photos = []; // Array of { id, file, url, name, status, tagText, cardClass, 
 let currentAnalysis = null; // { entryId, logState: "logged"|"undone"|"reset", decision, avgHighRaw, avgLowRaw, avgNoRaw, highPct, lowPct, validCount, skippedCount, highVotes, lowVotes }
 let lineEntries = []; // Array of { id, decision, volumeMl (number | null) }
 
-// ---------- Theme toggle ----------
+// ---------- Theme & System Status ----------
 function setTheme(mode) {
-  currentTheme = mode === "dark" ? "dark" : "light";
+  currentTheme = mode === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", currentTheme);
 
-  const isLight = currentTheme === "light";
-  themeLightBtn.classList.toggle("is-active", isLight);
-  themeLightBtn.setAttribute("aria-pressed", String(isLight));
-  themeDarkBtn.classList.toggle("is-active", !isLight);
-  themeDarkBtn.setAttribute("aria-pressed", String(!isLight));
+  const isDark = currentTheme === "dark";
+  themeDarkBtn.classList.toggle("is-active", isDark);
+  themeDarkBtn.setAttribute("aria-pressed", String(isDark));
+  themeLightBtn.classList.toggle("is-active", !isDark);
+  themeLightBtn.setAttribute("aria-pressed", String(!isDark));
+}
+
+function setSysStatus(label, state) {
+  sysStatusTextEl.textContent = `STATUS: ${label}`;
+  sysStatusEl.className = `sys-status state-${state}`;
 }
 
 // ---------- Model loading (lazy, loaded once) ----------
@@ -230,6 +242,7 @@ function renderThumbnails() {
 function clearResultDisplay() {
   currentAnalysis = null;
   resultSection.hidden = true;
+  resultMetaCodeEl.textContent = "AWAITING";
   noOrangeBanner.hidden = true;
   validResultContent.hidden = true;
   undoResultBtn.disabled = true;
@@ -240,7 +253,7 @@ function updateLogStatus() {
   if (!currentAnalysis) return;
 
   if (currentAnalysis.logState === "logged") {
-    logStatusEl.textContent = "Automatically added to line totals.";
+    logStatusEl.textContent = `LOGGED #${currentAnalysis.entryId} — Automatically added to line totals.`;
     logStatusEl.classList.remove("is-undone");
     const isTopEntry =
       lineEntries.length > 0 &&
@@ -248,12 +261,12 @@ function updateLogStatus() {
     undoResultBtn.disabled = !isTopEntry;
     undoResultBtn.textContent = "Undo Last Orange";
   } else if (currentAnalysis.logState === "undone") {
-    logStatusEl.textContent = "Undone — this orange is excluded from line totals.";
+    logStatusEl.textContent = `UNDONE #${currentAnalysis.entryId} — Excluded from line totals.`;
     logStatusEl.classList.add("is-undone");
     undoResultBtn.disabled = true;
     undoResultBtn.textContent = "Undone";
   } else {
-    logStatusEl.textContent = "Line totals were reset — this orange is not counted.";
+    logStatusEl.textContent = "RESET — Line totals cleared; unit is not counted.";
     logStatusEl.classList.add("is-undone");
     undoResultBtn.disabled = true;
     undoResultBtn.textContent = "Not Counted";
@@ -270,31 +283,36 @@ function updateVolumeDisplay() {
   }
 
   if (!currentAnalysis) {
+    volumeFormulaEl.textContent = "MODEL: w × 0.545 [HY] | w × 0.450 [LY] (n = 30 means)";
     return;
   }
+
+  const isHigh = currentAnalysis.decision === CLASS_HIGH;
+  const factorText = isHigh ? "0.545" : "0.450";
+  const tagText = isHigh ? "HY" : "LY";
 
   let computedMl = null;
   if (parsed.status === "valid") {
     computedMl = computeVolumeMl(currentAnalysis.decision, parsed.value);
-    volumeValueEl.textContent = `${computedMl} mL`;
+    volumeValueEl.textContent = `~${computedMl} mL`;
     volumeValueEl.hidden = false;
+    volumeFormulaEl.textContent = `CALC: ${parsed.value} g × ${factorText} [${tagText} mean, n = 30]`;
     volumeHintEl.hidden = true;
-    volumeNoteEl.hidden = false;
   } else if (parsed.status === "invalid") {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeHintEl.textContent = "Enter a positive weight in grams to estimate juice volume.";
+    volumeFormulaEl.textContent = `MODEL: w × ${factorText} [${tagText} mean, n = 30]`;
+    volumeHintEl.textContent = "Enter a positive numeric weight in grams to estimate juice volume.";
     volumeHintEl.hidden = false;
-    volumeNoteEl.hidden = true;
   } else {
     volumeValueEl.textContent = "";
     volumeValueEl.hidden = true;
-    volumeHintEl.textContent = "Enter weight (g) to estimate juice volume in mL.";
+    volumeFormulaEl.textContent = `MODEL: w × ${factorText} [${tagText} mean, n = 30]`;
+    volumeHintEl.textContent = "Enter unit weight (g) to estimate juice volume in mL. Weight does not alter the yield class.";
     volumeHintEl.hidden = false;
-    volumeNoteEl.hidden = true;
   }
 
-  // Keep the auto-logged line entry synced when weight is added or edited after analysis
+  // Keep auto-logged line entry synced when weight is added or edited after analysis
   if (currentAnalysis.logState === "logged") {
     const entry = lineEntries.find((e) => e.id === currentAnalysis.entryId);
     if (entry) {
@@ -348,7 +366,7 @@ function renderLineTotals() {
 function resetPhotoTagsToPending() {
   photos.forEach((p) => {
     p.status = "pending";
-    p.tagText = "PENDING";
+    p.tagText = "STAGED";
     p.cardClass = "";
     p.tagClass = "tag-pending";
   });
@@ -373,7 +391,7 @@ function addFiles(fileList) {
       url,
       name: file.name || `frame-${nextPhotoId}.jpg`,
       status: "pending",
-      tagText: "PENDING",
+      tagText: "STAGED",
       cardClass: "",
       tagClass: "tag-pending"
     });
@@ -385,6 +403,7 @@ function addFiles(fileList) {
       resetPhotoTagsToPending();
       clearResultDisplay();
     }
+    setSysStatus(`${photos.length} STAGED`, "idle");
     renderThumbnails();
   }
 
@@ -402,6 +421,7 @@ function removePhoto(id) {
     resetPhotoTagsToPending();
     clearResultDisplay();
   }
+  setSysStatus(photos.length > 0 ? `${photos.length} STAGED` : "STANDBY", "idle");
   showPhotoWarning([]);
   renderThumbnails();
 }
@@ -415,6 +435,7 @@ function clearCurrentOrange() {
   showPhotoWarning([]);
   hideModelError();
   clearResultDisplay();
+  setSysStatus("STANDBY", "idle");
   renderThumbnails();
 }
 
@@ -430,16 +451,19 @@ async function runAnalysis() {
 
   const hadModel = Boolean(model);
   analyzeBtn.textContent = hadModel ? "Analyzing..." : "Loading model...";
+  setSysStatus(hadModel ? "ANALYZING" : "LOADING MODEL", "busy");
 
   try {
     const loadedModel = await ensureModelLoaded();
     analyzeBtn.textContent = "Analyzing...";
+    setSysStatus("ANALYZING", "busy");
 
     let sumHigh = 0;
     let sumLow = 0;
     let sumNo = 0;
     let validCount = 0;
     let skippedNoOrange = 0;
+    let skippedErrors = 0;
     let highVotes = 0;
     let lowVotes = 0;
     const warnings = [];
@@ -453,6 +477,7 @@ async function runAnalysis() {
         item.tagText = "DECODE ERR · SKIP";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-error";
+        skippedErrors += 1;
         warnings.push(`"${item.name}" could not be decoded as an image and was skipped.`);
         continue;
       }
@@ -466,6 +491,7 @@ async function runAnalysis() {
         item.tagText = "PRED ERR · SKIP";
         item.cardClass = "is-skipped";
         item.tagClass = "tag-error";
+        skippedErrors += 1;
         warnings.push(`"${item.name}" could not be analyzed and was skipped.`);
         continue;
       }
@@ -492,13 +518,13 @@ async function runAnalysis() {
       if (top.className === CLASS_HIGH) {
         highVotes += 1;
         item.status = "high";
-        item.tagText = `HIGH · ${pctText}`;
+        item.tagText = `HY · ${pctText}`;
         item.cardClass = "is-high";
         item.tagClass = "tag-high";
       } else {
         lowVotes += 1;
         item.status = "low";
-        item.tagText = `LOW · ${pctText}`;
+        item.tagText = `LY · ${pctText}`;
         item.cardClass = "is-low";
         item.tagClass = "tag-low";
       }
@@ -511,8 +537,10 @@ async function runAnalysis() {
 
     if (validCount === 0) {
       currentAnalysis = null;
+      resultMetaCodeEl.textContent = "NO TARGET";
       noOrangeBanner.hidden = false;
       validResultContent.hidden = true;
+      setSysStatus("NO TARGET", "warn");
       return;
     }
 
@@ -525,8 +553,9 @@ async function runAnalysis() {
     const lowPct = 100 - highPct;
 
     const decision = avgHighRaw >= avgLowRaw ? CLASS_HIGH : CLASS_LOW;
+    const totalSkipped = skippedNoOrange + skippedErrors;
 
-    // Automatically log this orange to the cumulative line totals
+    // Automatically log this orange to cumulative line totals
     const parsedWeight = parseWeight();
     const volumeMl =
       parsedWeight.status === "valid"
@@ -545,13 +574,14 @@ async function runAnalysis() {
       highPct,
       lowPct,
       validCount,
-      skippedCount: skippedNoOrange,
+      skippedCount: totalSkipped,
       highVotes,
       lowVotes
     };
 
     noOrangeBanner.hidden = true;
     validResultContent.hidden = false;
+    resultMetaCodeEl.textContent = `UNIT #${entryId} · ${validCount} VALID`;
 
     // Classification output
     verdictCard.classList.remove("is-high", "is-low");
@@ -559,38 +589,39 @@ async function runAnalysis() {
     if (decision === CLASS_HIGH) {
       verdictCard.classList.add("is-high");
       verdictTitle.textContent = "HIGH YIELD (≥ 50%)";
-      verdictSub.textContent = `Mean prediction across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
+      verdictSub.textContent = `Mean across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
+      setSysStatus("HIGH YIELD", "ok");
     } else {
       verdictCard.classList.add("is-low");
       verdictTitle.textContent = "LOW YIELD (< 50%)";
-      verdictSub.textContent = `Mean prediction across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
+      verdictSub.textContent = `Mean across ${validCount} valid ${angleLabel}. Downstream sorting criteria are set by the operator.`;
+      setSysStatus("LOW YIELD", "ok");
     }
 
-    // Bars (renormalized across High yield & Low yield so they sum to 100%)
+    // Normalized bars (sum to 100%)
     highPctEl.textContent = `${highPct.toFixed(1)}%`;
     lowPctEl.textContent = `${lowPct.toFixed(1)}%`;
     highBarEl.style.width = `${highPct.toFixed(1)}%`;
     lowBarEl.style.width = `${lowPct.toFixed(1)}%`;
 
-    // Raw average transparency when "No orange" probability is non-negligible
-    if (avgNoRaw > 0.005) {
-      rawAvgNoteEl.textContent = `Raw averages before normalization: ${CLASS_HIGH} ${(avgHighRaw * 100).toFixed(1)}% · ${CLASS_LOW} ${(avgLowRaw * 100).toFixed(1)}% (${CLASS_NO_ORANGE} ${(avgNoRaw * 100).toFixed(1)}%).`;
-      rawAvgNoteEl.hidden = false;
+    // Diagnostic telemetry grid
+    diagValidEl.textContent = String(validCount);
+    diagSkippedEl.textContent = String(totalSkipped);
+
+    const winningVotes = decision === CLASS_HIGH ? highVotes : lowVotes;
+    if (validCount === 1) {
+      diagAgreementEl.textContent = "1/1 (100%)";
+      diagVotesEl.textContent = "single frame";
+    } else if (highVotes === lowVotes) {
+      diagAgreementEl.textContent = `${winningVotes}/${validCount} · TIE`;
+      diagVotesEl.textContent = "broken by mean";
     } else {
-      rawAvgNoteEl.textContent = "";
-      rawAvgNoteEl.hidden = true;
+      const pctAgree = Math.round((winningVotes / validCount) * 100);
+      diagAgreementEl.textContent = `${winningVotes}/${validCount} (${pctAgree}%)`;
+      diagVotesEl.textContent = `HY ${highVotes} · LY ${lowVotes}`;
     }
 
-    // Angle agreement line
-    const winningVotes = decision === CLASS_HIGH ? highVotes : lowVotes;
-    const skippedSuffix = skippedNoOrange > 0 ? ` — ${skippedNoOrange} skipped (No orange)` : "";
-    if (validCount === 1) {
-      agreementTextEl.textContent = `Agreement: 1/1 valid frame (${decision})${skippedSuffix}`;
-    } else if (highVotes === lowVotes) {
-      agreementTextEl.textContent = `Agreement: ${winningVotes}/${validCount} valid frames voted ${decision} (tie broken by mean probability)${skippedSuffix}`;
-    } else {
-      agreementTextEl.textContent = `Agreement: ${winningVotes}/${validCount} valid frames (${decision})${skippedSuffix}`;
-    }
+    diagRawEl.textContent = `${(avgHighRaw * 100).toFixed(1)} / ${(avgLowRaw * 100).toFixed(1)} / ${(avgNoRaw * 100).toFixed(1)}%`;
 
     updateVolumeDisplay();
     renderLineTotals();
@@ -600,6 +631,7 @@ async function runAnalysis() {
       resultSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   } catch (_err) {
+    setSysStatus("MODEL ERROR", "err");
     showModelError(
       "Model files could not be loaded from ./model/. Check that model.json, metadata.json, and weights.bin are uploaded."
     );
@@ -635,8 +667,8 @@ function resetAllTotals() {
 }
 
 // ---------- Event Listeners ----------
-themeLightBtn.addEventListener("click", () => setTheme("light"));
 themeDarkBtn.addEventListener("click", () => setTheme("dark"));
+themeLightBtn.addEventListener("click", () => setTheme("light"));
 
 fileInput.addEventListener("change", (event) => {
   addFiles(event.target.files);
@@ -674,6 +706,7 @@ undoBatchBtn.addEventListener("click", undoLastOrange);
 resetBatchBtn.addEventListener("click", resetAllTotals);
 
 // Initial render
-setTheme("light");
+setTheme("dark");
+setSysStatus("STANDBY", "idle");
 updatePhotoCountAndControls();
 renderLineTotals();
