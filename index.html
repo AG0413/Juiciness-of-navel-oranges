@@ -8,36 +8,32 @@
 </head>
 <body>
   <div class="page-shell">
-    <header class="site-header">
-      <div class="header-main">
-        <div class="header-text">
-          <div class="header-eyebrow">OPTICAL SORTING · INSPECTION MODULE</div>
-          <h1>Navel Orange Juiciness Classifier</h1>
-          <p class="subtitle">Multi-angle juice yield classification &amp; mass-based volume estimator</p>
-        </div>
-        <div class="theme-switch" role="group" aria-label="Color theme">
-          <button id="theme-dark-btn" type="button" class="theme-btn is-active" aria-pressed="true">Dark</button>
-          <button id="theme-light-btn" type="button" class="theme-btn" aria-pressed="false">Light</button>
-        </div>
+    <!-- Theme switch placed outside the main boxed panels -->
+    <div class="top-utility-bar">
+      <div class="theme-switch" role="group" aria-label="Color theme">
+        <button id="theme-dark-btn" type="button" class="theme-btn is-active" aria-pressed="true">Dark</button>
+        <button id="theme-light-btn" type="button" class="theme-btn" aria-pressed="false">Light</button>
       </div>
+    </div>
 
-      <div class="telemetry-bar" aria-live="polite">
-        <div class="telemetry-items">
-          <span class="tel-item"><span class="tel-key">MODEL</span> <span class="tel-val">./model/ (224px)</span></span>
-          <span class="tel-item"><span class="tel-key">CLASSES</span> <span class="tel-val">3 [HY / LY / NO]</span></span>
-          <span class="tel-item"><span class="tel-key">EXEC</span> <span class="tel-val">CLIENT-SIDE</span></span>
-        </div>
-        <div id="sys-status" class="sys-status state-idle">
-          <span class="status-led" aria-hidden="true"></span>
-          <span id="sys-status-text">STATUS: STANDBY</span>
-        </div>
-      </div>
+    <header class="site-header">
+      <div class="header-eyebrow">OPTICAL SORTING · INSPECTION MODULE</div>
+      <h1>Navel Orange Juiciness Classifier</h1>
+      <p class="subtitle">Juice yield classification from images of a navel orange in different orientations, with optional volume estimation by weight.</p>
     </header>
 
     <main>
-      <div class="spec-bar" role="note">
-        <span class="spec-tag">INPUT_SPEC</span>
-        <span>Upload multiple photos of the same orange from different angles. Keep the navel visible in every frame.</span>
+      <div class="info-strip">
+        <div class="spec-bar" role="note">
+          <span class="spec-tag">INPUT</span>
+          <span>Upload multiple photos of the same orange turned in different positions (keep the navel visible in every frame).</span>
+        </div>
+
+        <div class="formula-bar" role="note">
+          <span class="spec-tag">YIELD FORMULA</span>
+          <span class="mono-val"><strong>Yield (%)</strong> = (juice volume in mL &divide; orange weight in g) &times; 100</span>
+          <span class="formula-note">High yield &ge; 50% &middot; Low yield &lt; 50%</span>
+        </div>
       </div>
 
       <div id="model-error" class="alert alert-error" role="alert" hidden></div>
@@ -57,9 +53,8 @@
             accept="image/*"
             multiple
           />
-          <span class="upload-code">[ DROP ZONE / MULTI-ANGLE ]</span>
           <span class="upload-title">Select images or drop files here</span>
-          <span class="upload-hint">Multiple orientations of one navel orange (navel visible). Additional frames can be appended before analysis.</span>
+          <span class="upload-hint">Upload photos of one navel orange as it turns in front of the camera (navel visible). Extra frames can be added before analysis.</span>
         </label>
 
         <div id="photo-warning" class="alert alert-warning" role="status" hidden></div>
@@ -167,13 +162,12 @@
           <div class="volume-box">
             <div class="volume-header">
               <div>
-                <span class="volume-label">Est. Juice Volume</span>
-                <span id="volume-formula" class="volume-formula mono-val">MODEL: w &times; 0.545 [HY] | w &times; 0.450 [LY] (n = 30 means)</span>
+                <span class="volume-label">Estimated Juice Volume</span>
+                <span id="volume-formula" class="volume-formula mono-val">CALC: weight (g) &times; 0.545 [HY] | weight (g) &times; 0.450 [LY] (n = 30 means)</span>
               </div>
               <span id="volume-value" class="volume-value mono-val" hidden></span>
             </div>
-            <p class="subtle-note mono-val">YIELD DEF: (juice volume in mL &divide; orange weight in g) &times; 100</p>
-            <p id="volume-hint" class="subtle-note">Enter unit weight (g) to estimate juice volume in mL. Weight does not alter the yield class.</p>
+            <p id="volume-hint" class="subtle-note">Enter unit weight (g) to estimate juice volume in mL. Weight only estimates volume and does not change the yield class.</p>
           </div>
 
           <div class="log-bar">
@@ -239,7 +233,7 @@
     </main>
 
     <footer class="site-footer">
-      <p class="mono-val">TECHNOLOGY-DRIVEN DESIGN · LOCAL BROWSER INFERENCE ONLY · NO DATA LEAVES THIS DEVICE · BUILD v4.1</p>
+      <p class="mono-val">TECHNOLOGY-DRIVEN DESIGN · LOCAL BROWSER INFERENCE ONLY · NO DATA LEAVES THIS DEVICE · BUILD v4.2</p>
     </footer>
   </div>
 
