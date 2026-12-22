@@ -45,7 +45,7 @@ Resized training images (`224×224`) are stored per class in `./images/`. Held-o
 
 ## 6. Live Demo (GitHub Pages)
 
-**Live link:** https://<username>.github.io/<repo-name>/
+**Live link:** https://ag0413.github.io/Juiciness-of-navel-oranges/
 
 ## 7. Feedback & Iteration
 
