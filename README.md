@@ -39,7 +39,7 @@ Resized training images (`224×224`) are stored per class in `./images/`. Held-o
 - **Prototype limits:** The counted line totals reset whenever you reload the page, and nothing is saved to a database or exported as a file.
 
 ## 5. Screenshot / GIF
-<!-- Add an image or GIF of the app running and reference it here. -->
+
 
 ![demo](./demo.gif)
 
